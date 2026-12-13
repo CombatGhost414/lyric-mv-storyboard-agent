@@ -1,0 +1,133 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>歌词 MV 分镜助手 · Lyric MV Storyboard Agent</title>
+<style>body{font-family:system-ui;background:#14161c;color:#e8eaf0;margin:0;display:flex;flex-wrap:wrap}
+aside{width:340px;max-width:100%;padding:20px;box-sizing:border-box;background:#1b1e27}
+main{flex:1;min-width:320px;padding:20px;overflow-x:auto}textarea,input,select{width:100%;margin:6px 0 14px;padding:8px;
+background:#101218;color:#e8eaf0;border:1px solid #333;border-radius:6px;box-sizing:border-box}
+button{background:#e8b34b;border:0;padding:10px 16px;border-radius:6px;cursor:pointer;font-weight:600;margin:0 8px 8px 0}
+button.alt{background:#2a2e3a;color:#e8eaf0}table{border-collapse:collapse;font-size:13px}
+td,th{border:1px solid #333;padding:6px;vertical-align:top}th{background:#1b1e27}.note{color:#e8b34b}</style></head>
+<body><aside><h2>歌词 MV 分镜助手</h2>
+<label>歌词（每行一句，可带秒数或 LRC）</label><textarea id="lyrics" rows="10"></textarea>
+<label>锁定角色描述（注入每条提示词）</label><input id="character">
+<label>风格预设</label><select id="preset"></select>
+<label>画幅</label><select id="aspect"><option>16:9</option><option>9:16</option></select>
+<button onclick="run()">生成分镜表</button><button class="alt" onclick="sample()">载入示例</button>
+<p><button class="alt" onclick="dl('md')">导出 Markdown</button><button class="alt" onclick="dl('csv')">导出 CSV</button></p>
+<p class="note" id="note"></p><p style="color:#888">Simulated demo：纯前端规则引擎，无需登录、无后端、无外部 API。示例数据为 simulated。</p></aside>
+<main><div id="out">点「载入示例」或粘贴歌词后生成。</div></main>
+<script>
+"use strict";
+/* Deterministic lyric-MV storyboard engine, ported 1:1 from storyboard.py. No external APIs. */
+const PRESETS={
+"古风战歌":{en:"ancient Chinese war epic, cinematic, bronze and crimson palette",palette:"bronze/crimson/ink-black",subtitle:"Ma Shan Zheng calligraphy, white, bottom center",cameras:["slow push-in","crane up","tracking shot","static wide"]},
+"DV记录片":{en:"DV handheld documentary, cool blue-gray reality, warm amber flashback, film grain",palette:"cool blue-gray / warm amber",subtitle:"KaiTi, white with thin outline, bottom center",cameras:["handheld static","handheld follow","slow pan","handheld close-up"]},
+"水彩动画":{en:"soft watercolor animation, no real people, storybook light",palette:"pastel green/cream/sky blue",subtitle:"rounded handwritten, deep green, bottom center",cameras:["gentle push-in","slow pan","static frame","tilt up"]},
+"武侠":{en:"wuxia, misty bamboo forest, moonlit rooftops, flowing robes",palette:"ink green/moon white/cinnabar red",subtitle:"Ma Shan Zheng, white, bottom center",cameras:["tracking shot","slow push-in","orbit shot","static wide"]}};
+const SHOTS=["远景","全景","中景","近景","特写"];
+const SHOT_EN={"远景":"extreme wide shot","全景":"wide shot","中景":"medium shot","近景":"medium close-up","特写":"close-up"};
+const IMAGERY=[
+[/夜|月/,"月夜之下，人物独行，衣袂被夜风轻轻掀起","walking alone under the moon, robes stirred by night wind"],
+[/剑|刀|枪/,"兵刃出鞘的瞬间，寒光划破雾气","blade drawn in a flash, cold light cutting through mist"],
+[/酒/,"酒旗之下举杯，酒面映着灯火","raising a cup beneath a wine-shop banner, lamplight on the wine"],
+[/梦|故人|归/,"梦境与现实交叠，旧人背影渐远","dream overlapping reality, an old friend's back fading away"],
+[/风|雨|雪/,"风雨扑面，人物迎风而立不退","facing wind and rain head-on, unmoving"],
+[/江|河|海|潮/,"江水奔涌，人物临水远望","standing by rushing river water, gazing far"],
+[/花|梅|桃/,"花瓣纷落，人物伸手接住一瓣","petals falling, catching one in an open palm"],
+[/城|巷|街/,"长街空无一人，脚步声回荡","empty long street, footsteps echoing"],
+[/箫|琴|歌|曲/,"乐声起处，人物闭目聆听","eyes closed, listening as music begins"],
+[/少年|江湖/,"少年回望来路，目光清亮","young hero looking back at the road travelled, eyes bright"]];
+const FALLBACK=[
+["人物在场景中缓步前行，情绪随歌词推进","walking slowly through the scene as emotion builds"],
+["人物停步回望，光线落在侧脸","pausing to look back, light falling on the profile"],
+["衣袂与发丝被风带起，画面留白","robes and hair lifted by wind, generous negative space"],
+["人物抬手触碰身旁之物，细节放大","reaching out to touch an object nearby, detail emphasized"]];
+const VARIANTS=["（换角度：侧逆光）","（换时刻：黎明将至）","（换景别：拉远收束）","（换细节：手部特写）"];
+const SAMPLE_LYRICS="0.0 夜色漫过青石巷\n4.2 谁的箫声断了肠\n8.5 剑穗轻摇风里晃\n12.8 故人只在梦中央\n17.0 夜色漫过青石巷\n21.3 酒旗斜挂月如霜\n25.6 一骑踏碎满城光\n29.9 归来仍是少年郎";
+const SAMPLE_CHARACTER="a young swordsman in white robes, long black hair in a topknot, jade pendant";
+
+function parseLyrics(text){
+  const rows=[];
+  for(const raw of (text||"").split(/\r?\n/)){
+    const line=raw.trim(); if(!line) continue;
+    let m=line.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.+)$/);
+    if(m){rows.push([parseInt(m[1])*60+parseFloat(m[2]),m[3].trim()]);continue;}
+    m=line.match(/^(\d+(?:\.\d+)?)\s+(.+)$/);
+    if(m){rows.push([parseFloat(m[1]),m[2].trim()]);continue;}
+    rows.push([null,line]);
+  }
+  return rows;
+}
+function splitPhrases(lyric){
+  let parts=lyric.split(/[，。！？、；：,.!?;:\s]+/).filter(Boolean);
+  if(parts.length===1&&lyric.length>8){
+    const n=lyric.length>12?3:2, step=Math.ceil(lyric.length/n); parts=[];
+    for(let i=0;i<lyric.length;i+=step) parts.push(lyric.slice(i,i+step));
+  }
+  return parts.length?parts:[lyric];
+}
+function generate(lyricsText,character,preset,aspect){
+  character=character||""; preset=preset||"武侠"; aspect=aspect||"16:9";
+  let parsed=parseLyrics(lyricsText), note="";
+  if(!parsed.length){parsed=parseLyrics(SAMPLE_LYRICS);note="未收到可用歌词，已改用内置示例（simulated）生成备选分镜。";}
+  if(!(preset in PRESETS)){note=(note+" 未知风格「"+preset+"」，已改用武侠。").trim();preset="武侠";}
+  const p=PRESETS[preset], seen={}, rows=[];
+  parsed.forEach(function(item,i){
+    const t=item[0], lyric=item[1];
+    let sceneZh=null, sceneEn=null;
+    for(const e of IMAGERY){ if(e[0].test(lyric)){sceneZh=e[1];sceneEn=e[2];break;} }
+    if(sceneZh===null){const f=FALLBACK[i%FALLBACK.length];sceneZh=f[0];sceneEn=f[1];}
+    const dup=seen[lyric]||0; seen[lyric]=dup+1;
+    if(dup){sceneZh+=VARIANTS[(dup-1)%VARIANTS.length];sceneEn+=", alternate angle/moment (repeated lyric, new visual)";}
+    const shot=SHOTS[(i+dup)%SHOTS.length];
+    const camera=p.cameras[(i+dup)%p.cameras.length];
+    const prompt=[character.trim(),sceneEn,SHOT_EN[shot],camera,p.en,"aspect ratio "+aspect].filter(Boolean).join(", ");
+    rows.push({n:i+1,time:t,lyric:lyric,scene:sceneZh,shot:shot,camera:camera,
+               subtitle:p.subtitle,phrases:splitPhrases(lyric),prompt:prompt});
+  });
+  return {rows:rows,note:note};
+}
+function toMarkdown(rows){
+  let s="| # | 时间 | 歌词 | 场景 | 景别 | 运镜 | 字幕拆分 | 提示词 |\n|---|---|---|---|---|---|---|---|\n";
+  s+=rows.map(r=>"| "+r.n+" | "+(r.time===null?"":r.time)+" | "+r.lyric+" | "+r.scene+" | "+r.shot+" | "+r.camera+" | "+r.phrases.join(" / ")+" | "+r.prompt+" |").join("\n")+"\n";
+  return s;
+}
+function csvCell(v){v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
+function toCsv(rows){
+  const lines=[["n","time","lyric","scene","shot","camera","subtitle","phrases","prompt"].join(",")];
+  for(const r of rows) lines.push([r.n,r.time===null?"":r.time,r.lyric,r.scene,r.shot,r.camera,r.subtitle,r.phrases.join(" / "),r.prompt].map(csvCell).join(","));
+  return lines.join("\r\n")+"\r\n";
+}
+if(typeof module!=="undefined"&&module.exports){
+  module.exports={PRESETS,parseLyrics,splitPhrases,generate,toMarkdown,toCsv,SAMPLE_LYRICS,SAMPLE_CHARACTER};
+}
+
+/* ---- browser UI (skipped under node) ---- */
+if(typeof document!=="undefined"){
+  const $=id=>document.getElementById(id);
+  const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  let lastRows=[];
+  window.sample=function(){
+    $("lyrics").value=SAMPLE_LYRICS; $("character").value=SAMPLE_CHARACTER;
+    $("preset").innerHTML=Object.keys(PRESETS).map(p=>'<option'+(p==="武侠"?" selected":"")+">"+esc(p)+"</option>").join("");
+    run();
+  };
+  window.run=function(){
+    const d=generate($("lyrics").value,$("character").value,$("preset").value,$("aspect").value);
+    lastRows=d.rows; $("note").textContent=d.note||"";
+    $("out").innerHTML="<table><tr><th>#</th><th>时间</th><th>歌词</th><th>场景</th><th>景别</th><th>运镜</th><th>字幕拆分</th><th>提示词</th><th></th></tr>"+
+      d.rows.map(r=>"<tr><td>"+r.n+"</td><td>"+(r.time===null?"":r.time)+"</td><td>"+esc(r.lyric)+"</td><td>"+esc(r.scene)+"</td><td>"+esc(r.shot)+
+      "</td><td>"+esc(r.camera)+"</td><td>"+esc(r.phrases.join(" / "))+"</td><td>"+esc(r.prompt)+
+      '</td><td><button class="alt" data-p="'+esc(r.prompt)+'" onclick="navigator.clipboard.writeText(this.dataset.p)">复制</button></td></tr>').join("")+"</table>";
+  };
+  window.dl=function(fmt){
+    if(!lastRows.length) run();
+    const t=fmt==="md"?toMarkdown(lastRows):toCsv(lastRows);
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([t],{type:"text/plain;charset=utf-8"}));
+    a.download="storyboard."+fmt; a.click(); URL.revokeObjectURL(a.href);
+  };
+  sample();
+}
+</script></body></html>
