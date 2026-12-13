@@ -1,0 +1,38 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>歌词 MV 分镜助手</title>
+<style>body{font-family:system-ui;background:#14161c;color:#e8eaf0;margin:0;display:flex}
+aside{width:340px;padding:20px;position:sticky;top:0;height:100vh;box-sizing:border-box;background:#1b1e27}
+main{flex:1;padding:20px;overflow-x:auto}textarea,input,select{width:100%;margin:6px 0 14px;padding:8px;
+background:#101218;color:#e8eaf0;border:1px solid #333;border-radius:6px;box-sizing:border-box}
+button{background:#e8b34b;border:0;padding:10px 16px;border-radius:6px;cursor:pointer;font-weight:600;margin-right:8px}
+button.alt{background:#2a2e3a;color:#e8eaf0}table{border-collapse:collapse;font-size:13px}
+td,th{border:1px solid #333;padding:6px;vertical-align:top}th{background:#1b1e27}.note{color:#e8b34b}</style></head>
+<body><aside><h2>歌词 MV 分镜助手</h2>
+<label>歌词（每行一句，可带秒数或 LRC）</label><textarea id="lyrics" rows="10"></textarea>
+<label>锁定角色描述（注入每条提示词）</label><input id="character">
+<label>风格预设</label><select id="preset"></select>
+<label>画幅</label><select id="aspect"><option>16:9</option><option>9:16</option></select>
+<button onclick="run()">生成分镜表</button><button class="alt" onclick="sample()">载入示例</button>
+<p><button class="alt" onclick="dl('md')">导出 Markdown</button><button class="alt" onclick="dl('csv')">导出 CSV</button></p>
+<p class="note" id="note"></p><p style="color:#888">Simulated demo：规则引擎生成，无需登录、无外部 API。</p></aside>
+<main><div id="out">点「载入示例」或粘贴歌词后生成。</div></main>
+<script>
+const $=id=>document.getElementById(id);
+async function sample(){const d=await(await fetch('/api/sample')).json();
+ $('lyrics').value=d.lyrics;$('character').value=d.character;
+ $('preset').innerHTML=d.presets.map(p=>`<option ${p=='武侠'?'selected':''}>${p}</option>`).join('');run();}
+function payload(fmt){return{lyrics:$('lyrics').value,character:$('character').value,
+ preset:$('preset').value,aspect:$('aspect').value,format:fmt||'json'}}
+async function run(){const d=await(await fetch('/api/generate',{method:'POST',
+ headers:{'Content-Type':'application/json'},body:JSON.stringify(payload())})).json();
+ $('note').textContent=d.note||'';
+ $('out').innerHTML='<table><tr><th>#</th><th>时间</th><th>歌词</th><th>场景</th><th>景别</th><th>运镜</th><th>字幕拆分</th><th>提示词</th><th></th></tr>'+
+ d.rows.map(r=>`<tr><td>${r.n}</td><td>${r.time??''}</td><td>${r.lyric}</td><td>${r.scene}</td><td>${r.shot}</td>
+ <td>${r.camera}</td><td>${r.phrases.join(' / ')}</td><td>${r.prompt}</td>
+ <td><button class="alt" onclick="navigator.clipboard.writeText(this.dataset.p)" data-p="${r.prompt.replace(/"/g,'&quot;')}">复制</button></td></tr>`).join('')+'</table>';}
+async function dl(fmt){const t=await(await fetch('/api/generate',{method:'POST',
+ headers:{'Content-Type':'application/json'},body:JSON.stringify(payload(fmt))})).text();
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t]));
+ a.download='storyboard.'+fmt;a.click();}
+sample();
+</script></body></html>
