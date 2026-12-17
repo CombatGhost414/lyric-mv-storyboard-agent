@@ -9,7 +9,7 @@ button{background:#e8b34b;border:0;padding:10px 16px;border-radius:6px;cursor:po
 button.alt{background:#2a2e3a;color:#e8eaf0}table{border-collapse:collapse;font-size:13px}
 td,th{border:1px solid #333;padding:6px;vertical-align:top}th{background:#1b1e27}.note{color:#e8b34b}</style></head>
 <body><aside><h2>歌词 MV 分镜助手</h2>
-<label>歌词（每行一句，可带秒数或 LRC）</label><textarea id="lyrics" rows="10"></textarea>
+<label>歌词（每行一句，可带秒数或 LRC）</label><textarea id="lyrics" rows="6"></textarea>
 <label>锁定角色描述（注入每条提示词）</label><input id="character">
 <label>风格预设</label><select id="preset"></select>
 <label>画幅</label><select id="aspect"><option>16:9</option><option>9:16</option></select>
@@ -21,10 +21,10 @@ td,th{border:1px solid #333;padding:6px;vertical-align:top}th{background:#1b1e27
 "use strict";
 /* Deterministic lyric-MV storyboard engine, ported 1:1 from storyboard.py. No external APIs. */
 const PRESETS={
-"古风战歌":{en:"ancient Chinese war epic, cinematic, bronze and crimson palette",palette:"bronze/crimson/ink-black",subtitle:"Ma Shan Zheng calligraphy, white, bottom center",cameras:["slow push-in","crane up","tracking shot","static wide"]},
-"DV记录片":{en:"DV handheld documentary, cool blue-gray reality, warm amber flashback, film grain",palette:"cool blue-gray / warm amber",subtitle:"KaiTi, white with thin outline, bottom center",cameras:["handheld static","handheld follow","slow pan","handheld close-up"]},
+"古风战歌":{en:"ancient Chinese war epic, cinematic, bronze and crimson palette",palette:"bronze/crimson/ink-black",subtitle:"Ma Shan Zheng calligraphy, white, bottom center",cameras:["slow push-in","crane up","tracking shot","static"]},
+"DV记录片":{en:"DV handheld documentary, cool blue-gray reality, warm amber flashback, film grain",palette:"cool blue-gray / warm amber",subtitle:"KaiTi, white with thin outline, bottom center",cameras:["handheld static","handheld follow","slow pan","handheld static"]},
 "水彩动画":{en:"soft watercolor animation, no real people, storybook light",palette:"pastel green/cream/sky blue",subtitle:"rounded handwritten, deep green, bottom center",cameras:["gentle push-in","slow pan","static frame","tilt up"]},
-"武侠":{en:"wuxia, misty bamboo forest, moonlit rooftops, flowing robes",palette:"ink green/moon white/cinnabar red",subtitle:"Ma Shan Zheng, white, bottom center",cameras:["tracking shot","slow push-in","orbit shot","static wide"]}};
+"武侠":{en:"wuxia, misty bamboo forest, moonlit rooftops, flowing robes",palette:"ink green/moon white/cinnabar red",subtitle:"Ma Shan Zheng, white, bottom center",cameras:["tracking shot","slow push-in","orbit shot","static"]}};
 const SHOTS=["远景","全景","中景","近景","特写"];
 const SHOT_EN={"远景":"extreme wide shot","全景":"wide shot","中景":"medium shot","近景":"medium close-up","特写":"close-up"};
 const IMAGERY=[
