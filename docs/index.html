@@ -14,7 +14,7 @@ td,th{border:1px solid #333;padding:6px;vertical-align:top}th{background:#1b1e27
 <label>风格预设</label><select id="preset"></select>
 <label>画幅</label><select id="aspect"><option>16:9</option><option>9:16</option></select>
 <button onclick="run()">生成分镜表</button><button class="alt" onclick="sample()">载入示例</button>
-<p><button class="alt" onclick="dl('md')">导出 Markdown</button><button class="alt" onclick="dl('csv')">导出 CS/button></p>
+<p><button class="alt" onclick="dl('md')">导出 Markdown</button><button class="alt" onclick="dl('csv')">导出 CSV</button></p>
 <p class="note" id="note"></p><p style="color:#888">Simulated demo：纯前端规则引擎，无需登录、无后端、无外部 API。示例数据为 simulated。</p><p>Proof links: <a href="https://github.com/CombatGhost414/lyric-mv-storyboard-agent">GitHub</a> | <a href="https://agentverse.ai/agents/details/agent1qwhvc6ud5n3mw0c8eexhyaxzawr49h4fj4qxkp2lrj9mpuyvhlclvawlark/profile">Agentverse</a> | <a href="https://asi1.ai/ai/lyric-mv-storyboard">ASI:One</a></p></aside>
 <main><div id="out">点「载入示例」或粘贴歌词后生成。</div></main>
 <script>
